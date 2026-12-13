@@ -1173,6 +1173,57 @@
       display: block;
     }
 
+    .duolingo-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid #58cc02;
+      border-radius: var(--radius);
+      padding: 10px 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .duolingo-bar.warn { border-left-color: #ff9600; }
+    .duolingo-bar.danger { border-left-color: #ea2b2b; }
+
+    .duolingo-toast {
+      position: fixed;
+      left: 18px;
+      bottom: 18px;
+      z-index: 205;
+      width: min(430px, calc(100vw - 32px));
+      background: var(--surface);
+      border: 2.5px solid #58cc02;
+      border-radius: 16px;
+      box-shadow: 0 18px 48px rgba(15, 23, 42, 0.28);
+      padding: 14px 16px;
+      display: none;
+      animation: slideUp 0.22s ease-out;
+    }
+
+    .duolingo-toast.open { display: block; }
+    .duolingo-toast.warn { border-color: #ff9600; }
+    .duolingo-toast.danger { border-color: #ea2b2b; }
+
+    .duolingo-quote {
+      background: var(--surface-2);
+      border-left: 3px solid #58cc02;
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.87rem;
+      font-weight: 600;
+      line-height: 1.45;
+      margin-bottom: 9px;
+      color: var(--text);
+    }
+    .duolingo-toast.warn .duolingo-quote { border-left-color: #ff9600; }
+    .duolingo-toast.danger .duolingo-quote { border-left-color: #ea2b2b; }
+
     @keyframes slideUp {
       from { transform: translateY(14px); opacity: 0; }
       to { transform: translateY(0); opacity: 1; }
@@ -1432,6 +1483,27 @@
           <span id="courseRankBadge"></span>
         </div>
         <div class="stat-sub num" id="courseCardSub">Chưa có điểm trong toàn course</div>
+      </div>
+    </section>
+
+    <!-- Duolingo 30-min GPA Nag Bar -->
+    <section class="duolingo-bar" id="gpaNagBar">
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+        <label class="toggle-label" style="font-weight:700;">
+          <input type="checkbox" id="chkGpaNagEnabled" checked />
+          <span>🦉 Cú Duolingo nhắc GPA mỗi</span>
+        </label>
+        <select id="gpaNagInterval" style="padding:4px 8px; border-radius:8px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-size:0.8rem;">
+          <option value="15">15 phút</option>
+          <option value="30" selected>30 phút</option>
+          <option value="60">60 phút</option>
+        </select>
+        <span style="font-size:0.78rem; color:var(--text-muted);">(06:00 – 00:30)</span>
+        <span class="exam-badge badge-bsyk num" id="gpaNagStatusPill">Đang tính GPA...</span>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+        <button type="button" class="btn-sm" id="btnTestGpaNag">🦉 Nhắc thử ngay</button>
+        <button type="button" class="btn-sm" id="btnTestGpaBg" title="Bắn thử thông báo Windows nền (+ push iPhone/iPad nếu có ntfy)">🖥 Thử nhắc nền</button>
       </div>
     </section>
 
@@ -1800,6 +1872,20 @@
     <div id="reminderToastBody" style="font-size:0.84rem; display:flex; flex-direction:column; gap:6px;"></div>
   </div>
 
+  <!-- Duolingo GPA Nag Popup -->
+  <div class="duolingo-toast" id="gpaDuolingoToast" role="alert">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+      <strong id="gpaDuolingoTitle" style="font-size:0.94rem;">🦉 Cú Duolingo nhắc GPA</strong>
+      <button type="button" class="btn-sm" id="btnCloseGpaToast">✕</button>
+    </div>
+    <div class="duolingo-quote" id="gpaDuolingoQuote"></div>
+    <div id="gpaDuolingoStats" style="font-size:0.82rem; color:var(--text-muted); line-height:1.5; margin-bottom:10px;"></div>
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button type="button" class="btn-sm" id="btnNextGpaRoast">🔁 Câu khác</button>
+      <button type="button" class="btn-primary btn-sm" id="btnAckGpaToast">✓ Nhớ rồi, để tao học</button>
+    </div>
+  </div>
+
   <!-- Scale Modal -->
   <div class="modal-backdrop" id="scaleModal">
     <div class="modal">
@@ -2056,7 +2142,13 @@
             sound: true,
             autoClearPast: true,
             daysBefore: 21,
+            ntfyTopic: "",
             notifiedSlots: {}
+          },
+          gpaNag: {
+            enabled: true,
+            intervalMin: 30,
+            pushMobile: true
           },
           activeSemesterId: "sem1",
           semesters: [
@@ -2094,6 +2186,12 @@
         if (!parsed.reminder.daysBefore) parsed.reminder.daysBefore = 21;
         if (parsed.reminder.ntfyTopic === undefined) parsed.reminder.ntfyTopic = "";
         if (!parsed.reminder.notifiedSlots) parsed.reminder.notifiedSlots = {};
+        if (!parsed.gpaNag || typeof parsed.gpaNag !== "object") {
+          parsed.gpaNag = { enabled: true, intervalMin: 30, pushMobile: true };
+        }
+        if (parsed.gpaNag.enabled === undefined) parsed.gpaNag.enabled = true;
+        if (!parsed.gpaNag.intervalMin) parsed.gpaNag.intervalMin = 30;
+        if (parsed.gpaNag.pushMobile === undefined) parsed.gpaNag.pushMobile = true;
         if (!Array.isArray(parsed.labels) ||
             (parsed.labels[0] === "Chuyên cần" && parsed.labels[1] === "Giữa kỳ" && parsed.labels[2] === "Cuối kỳ")) {
           parsed.labels = [...DEFAULT_LABELS];
@@ -3422,6 +3520,7 @@
           document.getElementById("courseRankBadge").innerHTML = "";
           document.getElementById("courseCardSub").textContent = `${state.semesters.length} kỳ (${formatNum(allTotalCredits)} TC đã khai báo) • Chưa có điểm`;
         }
+        renderGpaNagBar();
       }
 
       function renderSubjects() {
@@ -5736,6 +5835,277 @@
         document.getElementById("reminderToast").classList.remove("open");
       });
 
+      const DUOLINGO_CA_KHIA = [
+        "Dạo này nhìn mặt mũi sáng sủa, thư thái thế, chắc là không phải lo nghĩ gì về chuyện điểm số nữa rồi nhỉ?",
+        "Nghe nói kỳ này định nhường suất học bổng cho các bạn khó khăn hơn à, cao thượng thế!",
+        "Thấy mày dạo này hay đi chơi thế, chắc là đã nắm chắc kiến thức trong lòng bàn tay rồi đúng không?",
+        "Ngưỡng mộ mày thật đấy, điểm số thế kia mà vẫn giữ được tinh thần lạc quan, yêu đời thế này.",
+        "Mày đúng là người sống tối giản, ngay cả bảng điểm cũng tối giản hết mức có thể.",
+        "Dạo này thấy mày rảnh rỗi thế, chắc là đang đợi trường trao bằng danh dự luôn chứ gì?",
+        "Tao thấy mày có tố chất làm lãnh đạo lắm, vì toàn thấy chỉ đạo người khác học còn mình thì ngồi chơi.",
+        "Hôm nay trời đẹp nhỉ, đẹp như cái cách mày tự tin bước vào phòng thi với cái đầu rỗng tuếch vậy.",
+        "Mày định học đại học theo hệ \"trải nghiệm thanh xuân\" hay hệ \"chính quy\" thế?",
+        "Tao thấy mày rất có trách nhiệm với nhà trường, luôn đóng học phí đều đặn qua từng kỳ học lại.",
+        "Nhìn mày ngủ ngon thế này tao cũng thấy yên tâm, chứng tỏ bài vở chẳng có gì làm khó được mày cả.",
+        "Mày đúng là tấm gương sáng về sự kiên trì, học đi học lại một môn mà không hề thấy chán.",
+        "Kỳ này mày định lấy điểm A hay lấy kinh nghiệm làm nền tảng cho kỳ sau?",
+        "Tao thấy mày nên viết sách dạy cách giữ bình tĩnh khi GPA chạm đáy đi, chắc chắn bán chạy.",
+        "Dạo này thấy mày hay lên thư viện, chắc là lên check-in cho đỡ nhớ mùi sách vở hả?",
+        "Mày có bí quyết gì mà điểm thấp thế vẫn ăn ngon ngủ kỹ được hay vậy, chỉ tao với?",
+        "Chắc mày đang giấu nghề đúng không, chứ người thông minh như mày sao điểm lại khiêm tốn thế này được.",
+        "Tao phục cái sự điềm tĩnh của mày, nước đến cổ rồi mà vẫn chưa thèm tập bơi.",
+        "Mày đúng là người không màng danh lợi, điểm cao hay thấp với mày chỉ là phù du.",
+        "Thấy mày lướt điện thoại chăm chú thế, chắc đang nghiên cứu tài liệu mật của giáo sư à?",
+        "Kỳ này mày định phá kỷ lục của bản thân kỳ trước à, thấy điểm có vẻ \"sâu sắc\" hơn rồi đấy.",
+        "Mày học hành thế này thì sau này ra trường chắc chắn sẽ làm nên chuyện... chuyện cười cho thiên hạ.",
+        "Tao thấy mày rất biết cách bảo vệ môi trường, hạn chế tối đa việc sử dụng giấy nháp và mực bút.",
+        "Dạo này trông mày có vẻ bận rộn với việc tìm lý do để giải thích về bảng điểm lắm nhỉ?",
+        "Mày đúng là người sống hướng nội, ngay cả kiến thức cũng giữ khư khư trong sách chứ không chịu tiếp thu vào đầu.",
+        "Trông mày thế thôi chứ thông minh lắm, chỉ là chưa đến lúc phát huy thôi, chắc phải đợi kiếp sau.",
+        "Bảng điểm của mày nhìn nghệ thuật phết, toàn những con số mang tính biểu tượng cao.",
+        "Mày đúng là thiên tài, bởi vì thiên tài thường có lối đi riêng, không đi chung đường với điểm cao.",
+        "Tao thấy mày rất có khiếu hài hước, nhìn bảng điểm của mày mà tao cười từ sáng đến giờ chưa dứt.",
+        "Mày quả là người có tầm nhìn xa trông rộng, học một lần không hiểu nên quyết định học lại cho chắc.",
+        "Sự tự tin của mày tỷ lệ nghịch một cách hoàn hảo với điểm trung bình tích lũy của mày đấy.",
+        "Mày đúng là người biết tận hưởng cuộc sống, không để những con số tầm thường làm vẩn đục tâm hồn.",
+        "Kiến thức của mày rộng lớn như đại dương vậy, tiếc là nó cứ trôi tuột đi chứ không đọng lại giọt nào.",
+        "Tao rất thích phong cách làm bài thi của mày, rất phóng khoáng, tự do, không bị gò bó bởi đáp án.",
+        "Mày đúng là ngôi sao sáng của lớp, chiếu sáng con đường học lại cho biết bao nhiêu bạn bè.",
+        "Nhìn cách mày cầm quyển sách là biết mày là người yêu cái đẹp, chỉ ngắm bìa chứ không nỡ lật trang.",
+        "Mày có một trí nhớ thật tuyệt vời, quên sạch kiến thức ngay sau khi vừa bước ra khỏi cửa lớp.",
+        "Mày đúng là người sống rất tình cảm, quyến luyến giảng đường đến mức không nỡ tốt nghiệp đúng hạn.",
+        "Tao thấy mày rất hợp làm nhà khảo cổ, suốt ngày chỉ thấy đào bới lại những kiến thức từ kỳ trước.",
+        "Bảng điểm của mày thật là đồng đều, không có sự phân biệt đối xử giữa môn chính và môn phụ, môn nào cũng thấp như nhau.",
+        "Mày đúng là người có bản lĩnh, đứng trước nguy cơ rớt môn mà vẫn giữ được nụ cười trên môi.",
+        "Tao ngưỡng mộ sự sáng tạo của mày, đáp án nào mày cũng tự nghĩ ra chứ không thèm chép theo giáo trình.",
+        "Mày sống rất có nguyên tắc, tuyệt đối không để việc học làm ảnh hưởng đến thời gian vui chơi.",
+        "Mày đúng là một ẩn số thú vị, đến ngay cả giảng viên cũng không thể đoán được mày đang nghĩ gì trong bài thi.",
+        "Nhìn mày ôn thi mà tao cứ ngỡ mày đang thiền định, tâm bất biến giữa dòng đời vạn biến.",
+        "Mày thật là người khiêm tốn, lúc nào cũng giấu kín tài năng, giấu kỹ đến mức chẳng ai thấy đâu.",
+        "Tao thấy mày có tố chất làm nghệ sĩ, sống bay bổng, thoát ly hoàn toàn khỏi thực tại điểm số.",
+        "Mày đúng là người biết chia sẻ, luôn chia sẻ gánh nặng học phí với nhà trường bằng cách học cải thiện.",
+        "Sự điềm nhiên của mày trước kỳ thi khiến tao cảm thấy mình thật tầm thường vì đã lo lắng quá nhiều.",
+        "Mày đúng là bậc thầy của sự thư giãn, người ta chạy deadline sấp mặt còn mày vẫn ung dung như đi dạo.",
+        "Người ta bảo \"học tài thi phận\", nhưng trường hợp của mày thì chắc là do cả tài lẫn phận đều đang đi vắng.",
+        "Có công mài sắt có ngày nên kim, còn mày mài đũng quần trên giường thế này thì chắc thành... cái chiếu mất.",
+        "Thời gian là vàng bạc, mà thấy mày tiêu xài hoang phí thế này chắc nhà mày có mỏ vàng rồi nhỉ?",
+        "Đèn nhà ai nấy rạng, nhưng đèn nhà mày dạo này có vẻ hơi yếu, chắc sắp hết dầu rồi.",
+        "Đi một ngày đàng học một sàng khôn, mày đi chơi suốt ngày chắc khôn lắm rồi, cần gì phải học nữa.",
+        "Cái khó ló cái khôn, nhưng nhìn tình hình này của mày thì tao mới chỉ thấy cái khó thôi chứ cái khôn chưa thấy đâu.",
+        "Nước chảy đá mòn, nhưng kiến thức chảy qua đầu mày thì chắc trơn tuột như nước đổ lá khoai.",
+        "Thất bại là mẹ thành công, cứ đà này thì mày sắp có một đại gia đình đông con nhiều cháu rồi đấy.",
+        "Trời không phụ lòng người, nhưng với điều kiện là người đó phải có lòng mở sách ra đọc đã.",
+        "Chim khôn hót tiếng rảnh rang, người khôn không để GPA chạm sàn thế kia.",
+        "Gần mực thì đen, gần đèn thì rạng, còn gần giường thì chỉ có ngủ trương mắt lên thôi mày ạ.",
+        "Học không chơi đánh rơi tuổi trẻ, nhưng chơi không học thì đánh rơi luôn cả tương lai đấy.",
+        "Có chí thì nên, nhưng chí của mày dạo này chắc đang đi du lịch ở phương trời nào rồi.",
+        "Đừng để nước đến chân mới nhảy, vì với cái đà này của mày thì nhảy cũng không kịp đâu, chìm luôn đấy.",
+        "Nhân vô thập toàn, nhưng mà thiếu sót nhiều như bảng điểm của mày thì cũng hơi hiếm gặp.",
+        "Lửa thử vàng, gian nan thử sức, còn kỳ thi này chắc chỉ để thử độ lì lợm của mày thôi nhỉ?",
+        "Sông sâu tĩnh lặng, lúa chín cúi đầu, còn đầu rỗng thì thường hay ngẩng cao tự đắc lắm.",
+        "Muốn sang thì bắc cầu Kiều, muốn qua môn thì phải mở nhiều sách ra.",
+        "Tốt gỗ hơn tốt nước sơn, nhưng bảng điểm của mày thì cả gỗ lẫn sơn đều đang có dấu hiệu mối mọt rồi.",
+        "Đừng thấy hoa nở mà ngỡ xuân về, cũng đừng thấy thầy cười mà ngỡ mình qua môn.",
+        "Kiến tha lâu cũng đầy tổ, còn mày lướt mạng lâu thì chắc chỉ đầy dung lượng bộ nhớ đệm thôi.",
+        "Đường dài mới biết ngựa hay, nhưng mới chạy được nửa đường đã thấy ngựa nằm thở dốc thế này rồi.",
+        "Ăn quả nhớ kẻ trồng cây, chứ đến lúc nhận bảng điểm thì đừng có đổ tại số phận nhé.",
+        "Cẩn tắc vô áy náy, chứ cứ chủ quan như mày thì cuối kỳ lại áy náy với ví tiền của bố mẹ đấy.",
+        "Thuận buồm xuôi gió thì ai chẳng thích, nhưng thuyền không có lái như mày thì chỉ có trôi ra đảo thôi.",
+        "Tao không có ý gì đâu, nhưng nhìn GPA của mày tao cứ tưởng đấy là nhiệt độ mùa đông Hà Nội.",
+        "Mày cứ chơi tiếp đi, tuổi trẻ mà, sau này ra trường đi làm lương ba cọc ba đồng rồi hối hận cũng chưa muộn.",
+        "Tao thấy mày nên chụp ảnh lại cái bảng điểm này làm kỷ niệm, vì sau này khó mà có cơ hội thấy lại mức điểm thấp kỷ lục thế này lắm.",
+        "Bố mẹ ở nhà chắc tự hào về mày lắm, nuôi ăn học bao năm để mày mang về những con số đầy tính nhân văn thế này.",
+        "Mày cứ giữ phong độ này nhé, đảm bảo đến lúc các bạn đi làm hết rồi mày vẫn còn được tận hưởng không khí sinh viên.",
+        "Tao khuyên thật, mày nên bớt thời gian lo chuyện bao đồng lại để lo cho cái thân mình qua nổi kỳ này đi.",
+        "Nhìn mày tao lại nhớ đến câu \"người không vì mình trời tru đất diệt\", nhưng mày thì đang tự diệt mình bằng sự lười biếng rồi.",
+        "Mày đừng buồn vì điểm thấp, hãy vui lên vì ít ra mày vẫn còn biết chữ để đọc được kết quả thi.",
+        "Tao thấy mày rất hợp với câu \"vô lo vô nghĩ\", nhưng mà vô lo quá thì dễ dẫn đến vô nghề lắm mày ạ.",
+        "Kỳ này mà rớt nữa thì mày cũng đừng nản, cứ coi như mình đang đóng góp cho quỹ phát triển của nhà trường.",
+        "Mày cứ ngủ thêm đi, giấc mơ đẹp nhất là giấc mơ thấy mình tốt nghiệp đúng hạn với tấm bằng loại Giỏi.",
+        "Tao thấy mày nên đầu tư một chiếc kính lúp, để dễ tìm thấy điểm mạnh trong bảng điểm của mình hơn.",
+        "Mày đúng là người sống không hối tiếc, làm gì cũng tới bến, kể cả việc trượt môn cũng phải trượt cho hoành tráng.",
+        "Thay vì ngồi đây than vãn thì mày mở sách ra đi, biết đâu kỳ tích lại xuất hiện, dù tỷ lệ hơi thấp.",
+        "Mày cứ thong thả thôi, đường đời còn dài, trường đại học cũng không đuổi mày đi đâu nếu mày vẫn đóng tiền đầy đủ.",
+        "Tao thấy mày nên cảm ơn thầy cô, vì đã rất vất vả mới tìm được chỗ để cho mày nửa điểm vớt vát.",
+        "Mày cứ tiếp tục phát huy sự lười biếng này nhé, xã hội rất cần những người làm nền cho người khác tỏa sáng.",
+        "Nhìn bảng điểm của mày mà tao thấy thương cho những cái cây đã phải hy sinh để làm ra quyển giáo trình cho mày.",
+        "Mày đừng tự ti, điểm số chỉ là một phần thôi, phần còn lại là... không có gì cả.",
+        "Tao thấy mày rất có tương lai, tương lai trở thành khách VIP của phòng đào tạo vì đi xin đăng ký học lại quá nhiều.",
+        "Mày cứ chơi cho đã đi, vì có học bây giờ thì với nền tảng này cũng chẳng cứu vãn được bao nhiêu đâu.",
+        "Sự cố gắng của mày thật đáng ghi nhận, nhưng tiếc là mày lại dồn hết sự cố gắng đó vào việc tìm cách trốn học.",
+        "Tao chúc mày kỳ này may mắn nhé, chứ thực lực của mày thì tao nắm rõ quá rồi, không trông mong gì được.",
+        "Mày nên tự hào vì mình là người sống rất chân thật, không bao giờ dùng điểm cao để che giấu sự lười biếng.",
+        "Thôi, cất điện thoại đi mà học bài đi mày ơi, nhìn cái GPA của mày mà tao còn thấy lo thay cho tương lai của đất nước đấy!"
+      ];
+      const GPA_NAG_LAST_KEY = "gpa_nag_last_v1";
+      const GPA_NAG_QIDX_KEY = "gpa_nag_qidx_v1";
+
+      function pickRoastQuote() {
+        let prev = -1;
+        try { prev = Number(localStorage.getItem(GPA_NAG_QIDX_KEY)); } catch {}
+        let idx = Math.floor(Math.random() * DUOLINGO_CA_KHIA.length);
+        if (DUOLINGO_CA_KHIA.length > 1 && idx === prev) {
+          idx = (idx + 1 + Math.floor(Math.random() * (DUOLINGO_CA_KHIA.length - 1))) % DUOLINGO_CA_KHIA.length;
+        }
+        try { localStorage.setItem(GPA_NAG_QIDX_KEY, String(idx)); } catch {}
+        return DUOLINGO_CA_KHIA[idx];
+      }
+
+      function computeGpaDuolingoPayload() {
+        let allCredits = 0;
+        let allW4 = 0;
+        let allW10 = 0;
+        for (const s of state.semesters) {
+          const st = computeSemesterStats(s);
+          allCredits += st.gradedCredits;
+          allW4 += st.sumWeighted4;
+          allW10 += st.sumWeighted10;
+        }
+        const activeSem = getActiveSemester();
+        const activeStats = computeSemesterStats(activeSem);
+        if (allCredits <= 0) {
+          return { hasData: false, mood: "good", heading: "🦉 Cú Duolingo GPA đang chờ mày nhập điểm!", cliffLine: "Nhập vài đầu điểm đi để tao canh GPA cho mày.", statsHtml: "", webBody: "Chưa có môn nào có điểm.", pillText: "Chưa có điểm" };
+        }
+        const cum4 = allW4 / allCredits;
+        const cum10 = allW10 / allCredits;
+        const rk = getRank4(cum4);
+        const cum4Str = cum4.toFixed(2);
+        const cum10Str = cum10.toFixed(2);
+        let mood = "good";
+        let heading = "";
+        let cliffLine = "";
+        let pillText = "";
+
+        if (cum4 >= 3.60) {
+          const diffG = (cum4 - 3.60).toFixed(2);
+          const diffK = (cum4 - 3.20).toFixed(2);
+          heading = `🦉 Cú Duolingo: GPA ${cum4Str} (${rk.text}) đấy mày!`;
+          cliffLine = `🔥 Đang trên ngưỡng Giỏi +${diffG}đ và cách bờ Khá +${diffK}đ — đừng ngủ quên trên chiến thắng đấy!`;
+          pillText = `Toàn course: ${cum4Str} (${rk.text}) • Cách Khá +${diffK}đ`;
+        } else if (cum4 >= 3.20) {
+          const diffK = cum4 - 3.20;
+          const diffKStr = diffK.toFixed(2);
+          const diffXStr = (3.60 - cum4).toFixed(2);
+          if (diffK <= 0.15) {
+            mood = "danger";
+            heading = `🚨 BÁO ĐỘNG ĐỎ: Mày ${cum4Str} — SẮP RỚT KHÁ RỒI!`;
+            cliffLine = `😱 Mấp mé cực căng! Mày chỉ cách ngưỡng xuống Khá (<3.20) đúng ${diffKStr}đ thôi! Mở sách ngay kẻo mất Giỏi!`;
+          } else if (diffK <= 0.25) {
+            mood = "warn";
+            heading = `🦉😰 Mày đang ${cum4Str} — Mấp mé xuống Khá rồi đấy!`;
+            cliffLine = `⚠️ Chỉ cách bờ xuống Khá (<3.20) có ${diffKStr}đ thôi! Tao nhắc mày: thêm +${diffXStr}đ mới lên Xuất sắc.`;
+          } else {
+            heading = `🦉 Tao nhắc nhẹ: GPA của mày đang là ${cum4Str} (${rk.text})`;
+            cliffLine = `👀 Cách ngưỡng rớt Khá (<3.20): +${diffKStr}đ • Thiếu ${diffXStr}đ nữa mới lên Xuất sắc.`;
+          }
+          pillText = `Toàn course: ${cum4Str} (${rk.text}) • Cách Khá +${diffKStr}đ`;
+        } else if (cum4 >= 2.50) {
+          mood = "warn";
+          const diffGStr = (3.20 - cum4).toFixed(2);
+          heading = `🦉🔥 Mày đang ở Khá (${cum4Str}) — Cày lại Giỏi đi!`;
+          cliffLine = `💪 Còn thiếu ${diffGStr}đ nữa mới kéo lại được Giỏi (>=3.20) đấy mày ơi!`;
+          pillText = `Toàn course: ${cum4Str} (Khá) • Thiếu ${diffGStr}đ lên Giỏi`;
+        } else {
+          mood = "danger";
+          heading = `🦉⚠️ Tao báo động cho mày: GPA ${cum4Str} (${rk.text})`;
+          cliffLine = `🚨 Tình hình căng lắm rồi đấy, ngồi vào bàn học ngay đi!`;
+          pillText = `Toàn course: ${cum4Str} (${rk.text}) • Báo động!`;
+        }
+
+        const semGpaStr = activeStats.gpa4 !== null
+          ? `${activeStats.gpa4.toFixed(2)}/4.0 (TB10: ${(Math.round((activeStats.gpa10 + 1e-12) * 10) / 10).toFixed(1)})`
+          : "chưa có điểm";
+        const statsHtml = `
+          <div><strong>📊 Toàn course:</strong> ${cum4Str}/4.0 (${rk.text} • ${formatNum(allCredits)} TC • Hệ 10: ${cum10Str})</div>
+          <div>${cliffLine}</div>
+          <div><strong>📚 ${escapeHtml(activeSem.name)}:</strong> ${semGpaStr}</div>
+        `;
+        const webBody = `Toàn course: ${cum4Str}/4.0 (${rk.text}, ${formatNum(allCredits)} TC)\n${cliffLine}\n${activeSem.name}: ${semGpaStr}`;
+        return { hasData: true, mood, heading, cliffLine, statsHtml, webBody, pillText };
+      }
+
+      function renderGpaNagBar() {
+        const cfg = state.gpaNag || { enabled: true, intervalMin: 30 };
+        const chk = document.getElementById("chkGpaNagEnabled");
+        const sel = document.getElementById("gpaNagInterval");
+        const pill = document.getElementById("gpaNagStatusPill");
+        const bar = document.getElementById("gpaNagBar");
+        if (!chk || !sel || !pill || !bar) return;
+        chk.checked = cfg.enabled !== false;
+        sel.value = String(cfg.intervalMin || 30);
+
+        const info = computeGpaDuolingoPayload();
+        bar.classList.remove("warn", "danger");
+        if (info.mood === "warn") bar.classList.add("warn");
+        if (info.mood === "danger") bar.classList.add("danger");
+
+        if (!chk.checked) {
+          pill.textContent = `${info.pillText} • Đang tắt nhắc`;
+          pill.className = "exam-badge badge-past num";
+          return;
+        }
+        if (!isWithinGpaActiveHours()) {
+          pill.textContent = `${info.pillText} • Giờ ngủ (nghỉ tới 06:00)`;
+          pill.className = "exam-badge badge-past num";
+          return;
+        }
+        let lastAt = 0;
+        try { lastAt = Number(localStorage.getItem(GPA_NAG_LAST_KEY)) || 0; } catch {}
+        const intervalMs = (Number(cfg.intervalMin) || 30) * 60000;
+        const remainMin = lastAt > 0 ? Math.max(0, Math.ceil((lastAt + intervalMs - Date.now()) / 60000)) : (Number(cfg.intervalMin) || 30);
+        pill.textContent = `${info.pillText} • Nhắc kế: ${remainMin}p`;
+        pill.className = `exam-badge num ${info.mood === "danger" ? "badge-today" : info.mood === "warn" ? "badge-soon" : "badge-bsyk"}`;
+      }
+
+      function triggerGpaDuolingoNag(isTest = false) {
+        const info = computeGpaDuolingoPayload();
+        if (!isTest && !info.hasData) return;
+        const quote = pickRoastQuote();
+        const toast = document.getElementById("gpaDuolingoToast");
+        const titleEl = document.getElementById("gpaDuolingoTitle");
+        const quoteEl = document.getElementById("gpaDuolingoQuote");
+        const statsEl = document.getElementById("gpaDuolingoStats");
+
+        toast.classList.remove("warn", "danger");
+        if (info.mood === "warn") toast.classList.add("warn");
+        if (info.mood === "danger") toast.classList.add("danger");
+
+        titleEl.textContent = info.heading;
+        quoteEl.textContent = `"${quote}"`;
+        statsEl.innerHTML = info.statsHtml;
+        toast.classList.add("open");
+        playReminderChime();
+
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          sendWebNotification(info.heading, `"${quote}"\n${info.webBody}`);
+        }
+      }
+
+      function isWithinGpaActiveHours(d = new Date()) {
+        const mins = d.getHours() * 60 + d.getMinutes();
+        return mins >= 360 || mins <= 30;
+      }
+
+      function checkGpaNagScheduled() {
+        const cfg = state.gpaNag || { enabled: true, intervalMin: 30 };
+        renderGpaNagBar();
+        if (cfg.enabled === false) return;
+        if (!isWithinGpaActiveHours()) return;
+        const intervalMs = (Number(cfg.intervalMin) || 30) * 60000;
+        let lastAt = 0;
+        try { lastAt = Number(localStorage.getItem(GPA_NAG_LAST_KEY)) || 0; } catch {}
+        if (lastAt === 0) {
+          try { localStorage.setItem(GPA_NAG_LAST_KEY, String(Date.now())); } catch {}
+          renderGpaNagBar();
+          return;
+        }
+        if (Date.now() - lastAt >= intervalMs) {
+          try { localStorage.setItem(GPA_NAG_LAST_KEY, String(Date.now())); } catch {}
+          renderGpaNagBar();
+          triggerGpaDuolingoNag(false);
+        }
+      }
+
       document.getElementById("btnExportIcs").addEventListener("click", exportRemindersIcs);
 
       function renderCloudModalUi(customMsg = "") {
@@ -5877,7 +6247,46 @@
         renderCloudModalUi("Đã kết nối bằng mã nhanh và đồng bộ dữ liệu!");
       });
 
+      document.getElementById("chkGpaNagEnabled").addEventListener("change", (e) => {
+        if (!state.gpaNag) state.gpaNag = { enabled: true, intervalMin: 30, pushMobile: true };
+        state.gpaNag.enabled = e.target.checked;
+        saveState();
+        renderGpaNagBar();
+      });
+      document.getElementById("gpaNagInterval").addEventListener("change", (e) => {
+        if (!state.gpaNag) state.gpaNag = { enabled: true, intervalMin: 30, pushMobile: true };
+        state.gpaNag.intervalMin = Number(e.target.value) || 30;
+        saveState();
+        renderGpaNagBar();
+      });
+      document.getElementById("btnTestGpaNag").addEventListener("click", () => {
+        triggerGpaDuolingoNag(true);
+      });
+      document.getElementById("btnNextGpaRoast").addEventListener("click", () => {
+        const quote = pickRoastQuote();
+        document.getElementById("gpaDuolingoQuote").textContent = `"${quote}"`;
+      });
+      document.getElementById("btnCloseGpaToast").addEventListener("click", () => {
+        document.getElementById("gpaDuolingoToast").classList.remove("open");
+      });
+      document.getElementById("btnAckGpaToast").addEventListener("click", () => {
+        try { localStorage.setItem(GPA_NAG_LAST_KEY, String(Date.now())); } catch {}
+        document.getElementById("gpaDuolingoToast").classList.remove("open");
+        renderGpaNagBar();
+      });
+      document.getElementById("btnTestGpaBg").addEventListener("click", async () => {
+        await pushStateToVault(false);
+        try {
+          const r = await fetch(getBgApiUrl("/api/test-gpa-notify"), { method: "POST" });
+          if (!r.ok) alert("Không gọi được thông báo nền Windows.");
+        } catch {
+          alert("Server nhắc nền localhost:8765 chưa chạy. Đang hiện nhắc thử ngay trên web!");
+          triggerGpaDuolingoNag(true);
+        }
+      });
+
       renderAll();
+      renderGpaNagBar();
       initVaultSync();
       syncExamsToBackgroundService();
       window.addEventListener("focus", pullVaultIfNewer);
@@ -5889,6 +6298,8 @@
       }, 15000);
       setTimeout(checkExamRemindersScheduled, 1000);
       setInterval(checkExamRemindersScheduled, 20000);
+      setTimeout(checkGpaNagScheduled, 1500);
+      setInterval(checkGpaNagScheduled, 20000);
     })();
   </script>
 </body>
