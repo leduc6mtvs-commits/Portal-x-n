@@ -1,0 +1,18 @@
+{
+  "name": "Giống Portal nhưng xịn hơn",
+  "short_name": "Portal Xịn",
+  "description": "Tính điểm học kỳ & Lịch thi BSYK",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "/tinh_diem_hoc_ky_logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
