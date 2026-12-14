@@ -17,10 +17,9 @@ jobs:
           VAPID_PUBLIC_KEY: "BKEokhrNbCES_8BfNXXWmsGF0oxnty_2BbFm7cOeh_omcR-xZ4AoEToFw8JitO5VOMgFHfODteAKWl8neLuQVks"
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
         run: |
-          npm install --no-save web-push >/dev/null 2>&1 || true
+          npm install --no-save web-push
           node - <<'EOF'
-          let webpush = null;
-          try { webpush = require("web-push"); } catch {}
+          const webpush = require("web-push");
           const QUOTES = [
             "Dạo này nhìn mặt mũi sáng sủa, thư thái thế, chắc là không phải lo nghĩ gì về chuyện điểm số nữa rồi nhỉ?",
             "Nghe nói kỳ này định nhường suất học bổng cho các bạn khó khăn hơn à, cao thượng thế!",
@@ -186,8 +185,9 @@ jobs:
             const vapidPub = (process.env.VAPID_PUBLIC_KEY || "").trim();
             const vapidPriv = (process.env.VAPID_PRIVATE_KEY || "").trim();
             const canWebPush = !!(webpush && vapidPub && vapidPriv && pushSubs.length > 0);
+            console.log(`Found pushSubs=${pushSubs.length}, hasNtfy=${!!topic}, hasVapidPriv=${!!vapidPriv}, isManual=${isManual}, vnTime=${hh}:${String(mm).padStart(2,"0")}`);
             if (canWebPush) {
-              webpush.setVapidDetails("mailto:noreply@giongportal.local", vapidPub, vapidPriv);
+              webpush.setVapidDetails("mailto:giongportal.notify@gmail.com", vapidPub, vapidPriv);
             }
             if (!topic && !canWebPush) {
               console.log("Neither ntfyTopic nor Web Push subscriptions configured yet.");
@@ -196,17 +196,23 @@ jobs:
 
             async function sendToAllDevices(title, body, tag, ntfyTitle, ntfyTags) {
               if (topic) {
-                await fetch(`https://ntfy.sh/${topic}`, {
+                const nr = await fetch(`https://ntfy.sh/${topic}`, {
                   method: "POST",
                   headers: { "Title": ntfyTitle, "Priority": "4", "Tags": ntfyTags },
                   body
-                }).catch(() => {});
+                }).catch(e => { console.error("ntfy error:", e.message); return null; });
+                if (nr) console.log("ntfy status:", nr.status);
               }
               if (canWebPush) {
                 const payload = JSON.stringify({ title, body, tag });
-                await Promise.all(pushSubs.map(sub =>
-                  webpush.sendNotification(sub, payload).catch(() => {})
-                ));
+                await Promise.all(pushSubs.map(async (sub, idx) => {
+                  try {
+                    const res = await webpush.sendNotification(sub, payload);
+                    console.log(`webpush[${idx}] (${sub.deviceLabel || "device"}): status=${res.statusCode}`);
+                  } catch (err) {
+                    console.error(`webpush[${idx}] (${sub.deviceLabel || "device"}) failed:`, err.statusCode, err.body || err.message);
+                  }
+                }));
               }
             }
 
