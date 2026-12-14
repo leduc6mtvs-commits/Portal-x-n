@@ -1991,7 +1991,10 @@
         <p style="margin:5px 0 8px; font-size:0.8rem; color:var(--text-muted); line-height:1.45;">
           Trên Safari iPhone/iPad: bấm nút <strong>Chia sẻ (⬆️) → Thêm vào MH chính (Add to Home Screen)</strong>. Khi mở từ icon hình trái tim, bấm <strong>🔔 Bật thông báo</strong> để nhận popup chuẩn iOS.
         </p>
-        <button type="button" class="btn-sm" id="btnIosReqNotifPerm">🔔 Xin quyền thông báo trên thiết bị này</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-sm" id="btnIosReqNotifPerm">🔔 Xin quyền &amp; Làm mới Push trên máy này</button>
+          <button type="button" class="btn-sm" id="btnIosTestLocalPush">🧪 Test hiện popup trên máy này</button>
+        </div>
       </div>
 
       <div style="padding:11px 12px; border-radius:10px; border:1px dashed var(--primary); background:var(--primary-soft);">
@@ -5371,12 +5374,15 @@
         }).catch(() => {});
       }
 
-      async function ensureWebPushSubscription() {
+      async function ensureWebPushSubscription(forceRefresh = false) {
         if (!("serviceWorker" in navigator) || !("PushManager" in window)) return false;
         if (typeof Notification === "undefined" || Notification.permission !== "granted") return false;
         try {
           const reg = await navigator.serviceWorker.ready;
           if (!reg || !reg.pushManager) return false;
+          if (forceRefresh && typeof reg.update === "function") {
+            await reg.update().catch(() => {});
+          }
           let sub = await reg.pushManager.getSubscription();
           if (!sub) {
             sub = await reg.pushManager.subscribe({
@@ -5389,13 +5395,15 @@
           if (!json || !json.endpoint) return false;
           if (!state.reminder) state.reminder = { enabled: true, sound: true, autoClearPast: true, daysBefore: 21, ntfyTopic: "", pushSubs: [], notifiedSlots: {} };
           if (!Array.isArray(state.reminder.pushSubs)) state.reminder.pushSubs = [];
+          const isIpad = /iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+          const label = isIosDevice() ? (isIpad ? "iPad" : "iPhone") : "Desktop";
           const existing = state.reminder.pushSubs.find(s => s && s.endpoint === json.endpoint);
-          if (!existing || JSON.stringify(existing.keys) !== JSON.stringify(json.keys)) {
+          if (!existing || existing.deviceLabel !== label || JSON.stringify(existing.keys) !== JSON.stringify(json.keys)) {
             state.reminder.pushSubs = state.reminder.pushSubs.filter(s => s && s.endpoint !== json.endpoint);
             state.reminder.pushSubs.push({
               endpoint: json.endpoint,
               keys: json.keys || {},
-              deviceLabel: isIosDevice() ? (/iPad/.test(navigator.userAgent) ? "iPad" : "iPhone") : "Desktop",
+              deviceLabel: label,
               addedAt: new Date().toISOString()
             });
             saveState();
@@ -5793,7 +5801,8 @@
         } else {
           envInfo = "💻 Thiết bị hiện tại hỗ trợ thông báo trực tiếp. Hãy cài đặt thêm <strong>Web Push iOS</strong>, <strong>Lịch .ICS</strong> hoặc <strong>mã ntfy</strong> để đồng bộ sang iPhone / iPad.";
         }
-        envInfo += `<div style="margin-top:4px; font-size:0.78rem; color:var(--text-muted);">📲 Thiết bị đã đăng ký Web Push nền: <strong>${subsCount}</strong></div>`;
+        const permStr = (typeof Notification !== "undefined") ? Notification.permission : "unsupported";
+        envInfo += `<div style="margin-top:4px; font-size:0.78rem; color:var(--text-muted);">📲 Thiết bị đã đăng ký Web Push nền: <strong>${subsCount}</strong> • Quyền trên máy này: <strong>${escapeHtml(permStr)}</strong></div>`;
         statusEl.innerHTML = envInfo + (msg ? `<div style="margin-top:6px; color:var(--primary); font-weight:600;">${escapeHtml(msg)}</div>` : "");
       }
 
@@ -5812,7 +5821,7 @@
         const perm = await Notification.requestPermission();
         updateNotifBtnState();
         if (perm === "granted") {
-          await ensureWebPushSubscription();
+          await ensureWebPushSubscription(true);
           const inWindow = getUpcomingExamsInWindow(state.reminder.daysBefore || 21);
           triggerExamReminder("Đã bật thông báo", inWindow, true);
         }
@@ -5829,7 +5838,31 @@
       document.getElementById("btnIosExportIcs").addEventListener("click", exportRemindersIcs);
       document.getElementById("btnIosReqNotifPerm").addEventListener("click", async () => {
         await requestDeviceNotifPermission();
-        renderIosModalUi();
+        renderIosModalUi("Đã kiểm tra quyền & làm mới đăng ký Web Push (nhớ đợi vài giây để đồng bộ Cloud).");
+      });
+      document.getElementById("btnIosTestLocalPush").addEventListener("click", async () => {
+        if (typeof Notification === "undefined") {
+          renderIosModalUi("Trình duyệt hiện tại không hỗ trợ Notification. Hãy mở từ icon ngoài Màn hình chính.");
+          return;
+        }
+        if (Notification.permission !== "granted") {
+          const perm = await Notification.requestPermission();
+          if (perm !== "granted") {
+            renderIosModalUi("Máy này đang từ chối quyền thông báo (" + perm + "). Vào Cài đặt iOS -> Thông báo -> Portal Xịn để bật.");
+            return;
+          }
+        }
+        try {
+          const reg = await navigator.serviceWorker.ready;
+          await reg.showNotification("🦉 Test trên máy này thành công!", {
+            body: "Nếu bạn thấy thông báo này nghĩa là Cài đặt iOS & Service Worker đều đã hoạt động chuẩn.",
+            icon: "/tinh_diem_hoc_ky_logo.png",
+            tag: "local-test-" + Date.now()
+          });
+          renderIosModalUi("✅ Đã gọi lệnh hiện thông báo trên máy này! Nếu vẫn không thấy banner, kiểm tra Cài đặt iOS -> Thông báo -> Portal Xịn hoặc tắt Không làm phiền.");
+        } catch (err) {
+          renderIosModalUi("❌ Lỗi Service Worker showNotification: " + (err && err.message ? err.message : String(err)));
+        }
       });
       document.getElementById("btnGenNtfyTopic").addEventListener("click", () => {
         const rnd = Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 6);
