@@ -147,6 +147,16 @@ jobs:
             return 0.0;
           }
 
+          function toAsciiHeader(s) {
+            return String(s || "")
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, "")
+              .replace(/đ/g, "d")
+              .replace(/Đ/g, "D")
+              .replace(/[^\x20-\x7E]/g, "")
+              .trim();
+          }
+
           function rank4(g) {
             if (g >= 3.6) return "Xuất sắc";
             if (g >= 3.2) return "Giỏi";
@@ -196,9 +206,10 @@ jobs:
 
             async function sendToAllDevices(title, body, tag, ntfyTitle, ntfyTags) {
               if (topic) {
+                const safeTitle = toAsciiHeader(ntfyTitle) || "BSYK GPA Notify";
                 const nr = await fetch(`https://ntfy.sh/${topic}`, {
                   method: "POST",
-                  headers: { "Title": ntfyTitle, "Priority": "4", "Tags": ntfyTags },
+                  headers: { "Title": safeTitle, "Priority": "4", "Tags": ntfyTags },
                   body
                 }).catch(e => { console.error("ntfy error:", e.message); return null; });
                 if (nr) console.log("ntfy status:", nr.status);
@@ -207,7 +218,7 @@ jobs:
                 const payload = JSON.stringify({ title, body, tag });
                 await Promise.all(pushSubs.map(async (sub, idx) => {
                   try {
-                    const res = await webpush.sendNotification(sub, payload);
+                    const res = await webpush.sendNotification(sub, payload, { TTL: 3600, headers: { Urgency: "high" } });
                     console.log(`webpush[${idx}] (${sub.deviceLabel || "device"}): status=${res.statusCode}`);
                   } catch (err) {
                     console.error(`webpush[${idx}] (${sub.deviceLabel || "device"}) failed:`, err.statusCode, err.body || err.message);
