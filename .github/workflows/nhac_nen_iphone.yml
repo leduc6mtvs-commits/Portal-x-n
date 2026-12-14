@@ -1,0 +1,298 @@
+name: Nhac GPA & Lich Thi iPhone iPad
+
+on:
+  schedule:
+    # Chạy mỗi 30 phút (UTC). Theo giờ VN (UTC+7): từ 06:00 sáng đến 00:30 đêm là 23:00..17:30 UTC
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+jobs:
+  notify-ios:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cai web-push va gui thong bao da thiet bi
+        env:
+          GIST_ID: ${{ secrets.GIST_ID }}
+          GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
+          VAPID_PUBLIC_KEY: "BKEokhrNbCES_8BfNXXWmsGF0oxnty_2BbFm7cOeh_omcR-xZ4AoEToFw8JitO5VOMgFHfODteAKWl8neLuQVks"
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+        run: |
+          npm install --no-save web-push >/dev/null 2>&1 || true
+          node - <<'EOF'
+          let webpush = null;
+          try { webpush = require("web-push"); } catch {}
+          const QUOTES = [
+            "Dạo này nhìn mặt mũi sáng sủa, thư thái thế, chắc là không phải lo nghĩ gì về chuyện điểm số nữa rồi nhỉ?",
+            "Nghe nói kỳ này định nhường suất học bổng cho các bạn khó khăn hơn à, cao thượng thế!",
+            "Thấy mày dạo này hay đi chơi thế, chắc là đã nắm chắc kiến thức trong lòng bàn tay rồi đúng không?",
+            "Ngưỡng mộ mày thật đấy, điểm số thế kia mà vẫn giữ được tinh thần lạc quan, yêu đời thế này.",
+            "Mày đúng là người sống tối giản, ngay cả bảng điểm cũng tối giản hết mức có thể.",
+            "Dạo này thấy mày rảnh rỗi thế, chắc là đang đợi trường trao bằng danh dự luôn chứ gì?",
+            "Tao thấy mày có tố chất làm lãnh đạo lắm, vì toàn thấy chỉ đạo người khác học còn mình thì ngồi chơi.",
+            "Hôm nay trời đẹp nhỉ, đẹp như cái cách mày tự tin bước vào phòng thi với cái đầu rỗng tuếch vậy.",
+            "Mày định học đại học theo hệ \"trải nghiệm thanh xuân\" hay hệ \"chính quy\" thế?",
+            "Tao thấy mày rất có trách nhiệm với nhà trường, luôn đóng học phí đều đặn qua từng kỳ học lại.",
+            "Nhìn mày ngủ ngon thế này tao cũng thấy yên tâm, chứng tỏ bài vở chẳng có gì làm khó được mày cả.",
+            "Mày đúng là tấm gương sáng về sự kiên trì, học đi học lại một môn mà không hề thấy chán.",
+            "Kỳ này mày định lấy điểm A hay lấy kinh nghiệm làm nền tảng cho kỳ sau?",
+            "Tao thấy mày nên viết sách dạy cách giữ bình tĩnh khi GPA chạm đáy đi, chắc chắn bán chạy.",
+            "Dạo này thấy mày hay lên thư viện, chắc là lên check-in cho đỡ nhớ mùi sách vở hả?",
+            "Mày có bí quyết gì mà điểm thấp thế vẫn ăn ngon ngủ kỹ được hay vậy, chỉ tao với?",
+            "Chắc mày đang giấu nghề đúng không, chứ người thông minh như mày sao điểm lại khiêm tốn thế này được.",
+            "Tao phục cái sự điềm tĩnh của mày, nước đến cổ rồi mà vẫn chưa thèm tập bơi.",
+            "Mày đúng là người không màng danh lợi, điểm cao hay thấp với mày chỉ là phù du.",
+            "Thấy mày lướt điện thoại chăm chú thế, chắc đang nghiên cứu tài liệu mật của giáo sư à?",
+            "Kỳ này mày định phá kỷ lục của bản thân kỳ trước à, thấy điểm có vẻ \"sâu sắc\" hơn rồi đấy.",
+            "Mày học hành thế này thì sau này ra trường chắc chắn sẽ làm nên chuyện... chuyện cười cho thiên hạ.",
+            "Tao thấy mày rất biết cách bảo vệ môi trường, hạn chế tối đa việc sử dụng giấy nháp và mực bút.",
+            "Dạo này trông mày có vẻ bận rộn với việc tìm lý do để giải thích về bảng điểm lắm nhỉ?",
+            "Mày đúng là người sống hướng nội, ngay cả kiến thức cũng giữ khư khư trong sách chứ không chịu tiếp thu vào đầu.",
+            "Trông mày thế thôi chứ thông minh lắm, chỉ là chưa đến lúc phát huy thôi, chắc phải đợi kiếp sau.",
+            "Bảng điểm của mày nhìn nghệ thuật phết, toàn những con số mang tính biểu tượng cao.",
+            "Mày đúng là thiên tài, bởi vì thiên tài thường có lối đi riêng, không đi chung đường với điểm cao.",
+            "Tao thấy mày rất có khiếu hài hước, nhìn bảng điểm của mày mà tao cười từ sáng đến giờ chưa dứt.",
+            "Mày quả là người có tầm nhìn xa trông rộng, học một lần không hiểu nên quyết định học lại cho chắc.",
+            "Sự tự tin của mày tỷ lệ nghịch một cách hoàn hảo với điểm trung bình tích lũy của mày đấy.",
+            "Mày đúng là người biết tận hưởng cuộc sống, không để những con số tầm thường làm vẩn đục tâm hồn.",
+            "Kiến thức của mày rộng lớn như đại dương vậy, tiếc là nó cứ trôi tuột đi chứ không đọng lại giọt nào.",
+            "Tao rất thích phong cách làm bài thi của mày, rất phóng khoáng, tự do, không bị gò bó bởi đáp án.",
+            "Mày đúng là ngôi sao sáng của lớp, chiếu sáng con đường học lại cho biết bao nhiêu bạn bè.",
+            "Nhìn cách mày cầm quyển sách là biết mày là người yêu cái đẹp, chỉ ngắm bìa chứ không nỡ lật trang.",
+            "Mày có một trí nhớ thật tuyệt vời, quên sạch kiến thức ngay sau khi vừa bước ra khỏi cửa lớp.",
+            "Mày đúng là người sống rất tình cảm, quyến luyến giảng đường đến mức không nỡ tốt nghiệp đúng hạn.",
+            "Tao thấy mày rất hợp làm nhà khảo cổ, suốt ngày chỉ thấy đào bới lại những kiến thức từ kỳ trước.",
+            "Bảng điểm của mày thật là đồng đều, không có sự phân biệt đối xử giữa môn chính và môn phụ, môn nào cũng thấp như nhau.",
+            "Mày đúng là người có bản lĩnh, đứng trước nguy cơ rớt môn mà vẫn giữ được nụ cười trên môi.",
+            "Tao ngưỡng mộ sự sáng tạo của mày, đáp án nào mày cũng tự nghĩ ra chứ không thèm chép theo giáo trình.",
+            "Mày sống rất có nguyên tắc, tuyệt đối không để việc học làm ảnh hưởng đến thời gian vui chơi.",
+            "Mày đúng là một ẩn số thú vị, đến ngay cả giảng viên cũng không thể đoán được mày đang nghĩ gì trong bài thi.",
+            "Nhìn mày ôn thi mà tao cứ ngỡ mày đang thiền định, tâm bất biến giữa dòng đời vạn biến.",
+            "Mày thật là người khiêm tốn, lúc nào cũng giấu kín tài năng, giấu kỹ đến mức chẳng ai thấy đâu.",
+            "Tao thấy mày có tố chất làm nghệ sĩ, sống bay bổng, thoát ly hoàn toàn khỏi thực tại điểm số.",
+            "Mày đúng là người biết chia sẻ, luôn chia sẻ gánh nặng học phí với nhà trường bằng cách học cải thiện.",
+            "Sự điềm nhiên của mày trước kỳ thi khiến tao cảm thấy mình thật tầm thường vì đã lo lắng quá nhiều.",
+            "Mày đúng là bậc thầy của sự thư giãn, người ta chạy deadline sấp mặt còn mày vẫn ung dung như đi dạo.",
+            "Người ta bảo \"học tài thi phận\", nhưng trường hợp của mày thì chắc là do cả tài lẫn phận đều đang đi vắng.",
+            "Có công mài sắt có ngày nên kim, còn mày mài đũng quần trên giường thế này thì chắc thành... cái chiếu mất.",
+            "Thời gian là vàng bạc, mà thấy mày tiêu xài hoang phí thế này chắc nhà mày có mỏ vàng rồi nhỉ?",
+            "Đèn nhà ai nấy rạng, nhưng đèn nhà mày dạo này có vẻ hơi yếu, chắc sắp hết dầu rồi.",
+            "Đi một ngày đàng học một sàng khôn, mày đi chơi suốt ngày chắc khôn lắm rồi, cần gì phải học nữa.",
+            "Cái khó ló cái khôn, nhưng nhìn tình hình này của mày thì tao mới chỉ thấy cái khó thôi chứ cái khôn chưa thấy đâu.",
+            "Nước chảy đá mòn, nhưng kiến thức chảy qua đầu mày thì chắc trơn tuột như nước đổ lá khoai.",
+            "Thất bại là mẹ thành công, cứ đà này thì mày sắp có một đại gia đình đông con nhiều cháu rồi đấy.",
+            "Trời không phụ lòng người, nhưng với điều kiện là người đó phải có lòng mở sách ra đọc đã.",
+            "Chim khôn hót tiếng rảnh rang, người khôn không để GPA chạm sàn thế kia.",
+            "Gần mực thì đen, gần đèn thì rạng, còn gần giường thì chỉ có ngủ trương mắt lên thôi mày ạ.",
+            "Học không chơi đánh rơi tuổi trẻ, nhưng chơi không học thì đánh rơi luôn cả tương lai đấy.",
+            "Có chí thì nên, nhưng chí của mày dạo này chắc đang đi du lịch ở phương trời nào rồi.",
+            "Đừng để nước đến chân mới nhảy, vì với cái đà này của mày thì nhảy cũng không kịp đâu, chìm luôn đấy.",
+            "Nhân vô thập toàn, nhưng mà thiếu sót nhiều như bảng điểm của mày thì cũng hơi hiếm gặp.",
+            "Lửa thử vàng, gian nan thử sức, còn kỳ thi này chắc chỉ để thử độ lì lợm của mày thôi nhỉ?",
+            "Sông sâu tĩnh lặng, lúa chín cúi đầu, còn đầu rỗng thì thường hay ngẩng cao tự đắc lắm.",
+            "Muốn sang thì bắc cầu Kiều, muốn qua môn thì phải mở nhiều sách ra.",
+            "Tốt gỗ hơn tốt nước sơn, nhưng bảng điểm của mày thì cả gỗ lẫn sơn đều đang có dấu hiệu mối mọt rồi.",
+            "Đừng thấy hoa nở mà ngỡ xuân về, cũng đừng thấy thầy cười mà ngỡ mình qua môn.",
+            "Kiến tha lâu cũng đầy tổ, còn mày lướt mạng lâu thì chắc chỉ đầy dung lượng bộ nhớ đệm thôi.",
+            "Đường dài mới biết ngựa hay, nhưng mới chạy được nửa đường đã thấy ngựa nằm thở dốc thế này rồi.",
+            "Ăn quả nhớ kẻ trồng cây, chứ đến lúc nhận bảng điểm thì đừng có đổ tại số phận nhé.",
+            "Cẩn tắc vô áy náy, chứ cứ chủ quan như mày thì cuối kỳ lại áy náy với ví tiền của bố mẹ đấy.",
+            "Thuận buồm xuôi gió thì ai chẳng thích, nhưng thuyền không có lái như mày thì chỉ có trôi ra đảo thôi.",
+            "Tao không có ý gì đâu, nhưng nhìn GPA của mày tao cứ tưởng đấy là nhiệt độ mùa đông Hà Nội.",
+            "Mày cứ chơi tiếp đi, tuổi trẻ mà, sau này ra trường đi làm lương ba cọc ba đồng rồi hối hận cũng chưa muộn.",
+            "Tao thấy mày nên chụp ảnh lại cái bảng điểm này làm kỷ niệm, vì sau này khó mà có cơ hội thấy lại mức điểm thấp kỷ lục thế này lắm.",
+            "Bố mẹ ở nhà chắc tự hào về mày lắm, nuôi ăn học bao năm để mày mang về những con số đầy tính nhân văn thế này.",
+            "Mày cứ giữ phong độ này nhé, đảm bảo đến lúc các bạn đi làm hết rồi mày vẫn còn được tận hưởng không khí sinh viên.",
+            "Tao khuyên thật, mày nên bớt thời gian lo chuyện bao đồng lại để lo cho cái thân mình qua nổi kỳ này đi.",
+            "Nhìn mày tao lại nhớ đến câu \"người không vì mình trời tru đất diệt\", nhưng mày thì đang tự diệt mình bằng sự lười biếng rồi.",
+            "Mày đừng buồn vì điểm thấp, hãy vui lên vì ít ra mày vẫn còn biết chữ để đọc được kết quả thi.",
+            "Tao thấy mày rất hợp với câu \"vô lo vô nghĩ\", nhưng mà vô lo quá thì dễ dẫn đến vô nghề lắm mày ạ.",
+            "Kỳ này mà rớt nữa thì mày cũng đừng nản, cứ coi như mình đang đóng góp cho quỹ phát triển của nhà trường.",
+            "Mày cứ ngủ thêm đi, giấc mơ đẹp nhất là giấc mơ thấy mình tốt nghiệp đúng hạn với tấm bằng loại Giỏi.",
+            "Tao thấy mày nên đầu tư một chiếc kính lúp, để dễ tìm thấy điểm mạnh trong bảng điểm của mình hơn.",
+            "Mày đúng là người sống không hối tiếc, làm gì cũng tới bến, kể cả việc trượt môn cũng phải trượt cho hoành tráng.",
+            "Thay vì ngồi đây than vãn thì mày mở sách ra đi, biết đâu kỳ tích lại xuất hiện, dù tỷ lệ hơi thấp.",
+            "Mày cứ thong thả thôi, đường đời còn dài, trường đại học cũng không đuổi mày đi đâu nếu mày vẫn đóng tiền đầy đủ.",
+            "Tao thấy mày nên cảm ơn thầy cô, vì đã rất vất vả mới tìm được chỗ để cho mày nửa điểm vớt vát.",
+            "Mày cứ tiếp tục phát huy sự lười biếng này nhé, xã hội rất cần những người làm nền cho người khác tỏa sáng.",
+            "Nhìn bảng điểm của mày mà tao thấy thương cho những cái cây đã phải hy sinh để làm ra quyển giáo trình cho mày.",
+            "Mày đừng tự ti, điểm số chỉ là một phần thôi, phần còn lại là... không có gì cả.",
+            "Tao thấy mày rất có tương lai, tương lai trở thành khách VIP của phòng đào tạo vì đi xin đăng ký học lại quá nhiều.",
+            "Mày cứ chơi cho đã đi, vì có học bây giờ thì với nền tảng này cũng chẳng cứu vãn được bao nhiêu đâu.",
+            "Sự cố gắng của mày thật đáng ghi nhận, nhưng tiếc là mày lại dồn hết sự cố gắng đó vào việc tìm cách trốn học.",
+            "Tao chúc mày kỳ này may mắn nhé, chứ thực lực của mày thì tao nắm rõ quá rồi, không trông mong gì được.",
+            "Mày nên tự hào vì mình là người sống rất chân thật, không bao giờ dùng điểm cao để che giấu sự lười biếng.",
+            "Thôi, cất điện thoại đi mà học bài đi mày ơi, nhìn cái GPA của mày mà tao còn thấy lo thay cho tương lai của đất nước đấy!"
+          ];
+
+          function parseNum(v) {
+            if (v === null || v === undefined) return null;
+            const s = String(v).trim().replace(",", ".");
+            if (!s) return null;
+            const n = Number(s);
+            return Number.isFinite(n) ? n : null;
+          }
+
+          function toGpa4(s10, scaleKey) {
+            if (scaleKey === "strictA") {
+              if (s10 >= 9.0) return 4.0;
+              if (s10 >= 8.5) return 3.7;
+            } else {
+              if (s10 >= 8.5) return 4.0;
+            }
+            if (s10 >= 8.0) return 3.5;
+            if (s10 >= 7.0) return 3.0;
+            if (s10 >= 6.5) return 2.5;
+            if (s10 >= 5.5) return 2.0;
+            if (s10 >= 5.0) return 1.5;
+            if (s10 >= 4.0) return 1.0;
+            return 0.0;
+          }
+
+          function rank4(g) {
+            if (g >= 3.6) return "Xuất sắc";
+            if (g >= 3.2) return "Giỏi";
+            if (g >= 2.5) return "Khá";
+            if (g >= 2.0) return "Trung bình";
+            if (g >= 1.0) return "Yếu";
+            return "Kém";
+          }
+
+          async function main() {
+            const gistId = (process.env.GIST_ID || "").trim();
+            const token = (process.env.GIST_TOKEN || "").trim();
+            if (!gistId || !token) {
+              console.log("Missing GIST_ID or GIST_TOKEN secret.");
+              return;
+            }
+
+            const nowVn = new Date(Date.now() + 7 * 3600000);
+            const hh = nowVn.getUTCHours();
+            const mm = nowVn.getUTCMinutes();
+            const mins = hh * 60 + mm;
+            const todayIso = nowVn.toISOString().slice(0, 10);
+            const isManual = process.env.GITHUB_EVENT_NAME === "workflow_dispatch";
+
+            const gResp = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
+              headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" }
+            });
+            if (!gResp.ok) throw new Error(`Gist fetch failed: ${gResp.status}`);
+            const gJson = await gResp.json();
+            const fileObj = (gJson.files && (gJson.files["kho_diem.json"] || Object.values(gJson.files)[0])) || null;
+            if (!fileObj || !fileObj.content) return;
+            const parsed = JSON.parse(fileObj.content);
+            const data = parsed.data || parsed;
+            const topic = ((data.reminder && data.reminder.ntfyTopic) || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+            const pushSubs = Array.isArray(data.reminder && data.reminder.pushSubs) ? data.reminder.pushSubs : [];
+            const vapidPub = (process.env.VAPID_PUBLIC_KEY || "").trim();
+            const vapidPriv = (process.env.VAPID_PRIVATE_KEY || "").trim();
+            const canWebPush = !!(webpush && vapidPub && vapidPriv && pushSubs.length > 0);
+            if (canWebPush) {
+              webpush.setVapidDetails("mailto:noreply@giongportal.local", vapidPub, vapidPriv);
+            }
+            if (!topic && !canWebPush) {
+              console.log("Neither ntfyTopic nor Web Push subscriptions configured yet.");
+              return;
+            }
+
+            async function sendToAllDevices(title, body, tag, ntfyTitle, ntfyTags) {
+              if (topic) {
+                await fetch(`https://ntfy.sh/${topic}`, {
+                  method: "POST",
+                  headers: { "Title": ntfyTitle, "Priority": "4", "Tags": ntfyTags },
+                  body
+                }).catch(() => {});
+              }
+              if (canWebPush) {
+                const payload = JSON.stringify({ title, body, tag });
+                await Promise.all(pushSubs.map(sub =>
+                  webpush.sendNotification(sub, payload).catch(() => {})
+                ));
+              }
+            }
+
+            // 1. Duolingo GPA 30m push (06:00 - 00:30 VN time)
+            const inActiveWindow = mins >= 360 || mins <= 30;
+            if ((isManual || inActiveWindow) && (!data.gpaNag || data.gpaNag.enabled !== false)) {
+              let allCr = 0, allW4 = 0, allW10 = 0;
+              const scaleKey = data.scaleKey || "standard";
+              const weightMode = data.weightMode || "credits";
+              const partialMode = data.partialMode !== false;
+              const roundSub = data.roundSubject !== false;
+
+              for (const sem of (data.semesters || [])) {
+                for (const sub of (sem.subjects || [])) {
+                  const cr = parseNum(sub.credits);
+                  if (!cr || cr <= 0) continue;
+                  let final10 = null;
+                  if (sub.directMode) {
+                    const d = parseNum(sub.directScore);
+                    if (d !== null && d >= 0 && d <= 10) {
+                      final10 = roundSub ? Math.round((d + 1e-12) * 10) / 10 : Math.round((d + 1e-12) * 100) / 100;
+                    }
+                  } else {
+                    const ws = [1, 2, 3, 4].map(i => parseNum(weightMode === "credits" ? sub["c" + i] : sub["w" + i]) || 0);
+                    const ss = [1, 2, 3, 4].map(i => parseNum(sub["s" + i]));
+                    let aSum = 0, eSum = 0, wS = 0, bad = false;
+                    for (let i = 0; i < 4; i++) {
+                      if (ws[i] < 0) { bad = true; break; }
+                      if (ws[i] > 0) {
+                        aSum += ws[i];
+                        if (ss[i] !== null) {
+                          if (ss[i] < 0 || ss[i] > 10) { bad = true; break; }
+                          eSum += ws[i];
+                          wS += ss[i] * ws[i];
+                        }
+                      }
+                    }
+                    if (!bad && aSum > 0 && ((partialMode && eSum > 0) || (!partialMode && Math.abs(eSum - aSum) < 1e-6))) {
+                      const c10 = wS / (partialMode ? eSum : aSum);
+                      final10 = roundSub ? Math.round((c10 + 1e-12) * 10) / 10 : Math.round((c10 + 1e-12) * 100) / 100;
+                    }
+                  }
+                  if (final10 !== null) {
+                    allCr += cr;
+                    allW4 += toGpa4(final10, scaleKey) * cr;
+                    allW10 += final10 * cr;
+                  }
+                }
+              }
+
+              if (allCr > 0) {
+                const cum4 = allW4 / allCr;
+                const cum10 = allW10 / allCr;
+                const cum4Str = cum4.toFixed(2);
+                const rk = rank4(cum4);
+                const quote = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+                let cliff = "";
+                if (cum4 >= 3.60) cliff = `🔥 Trên Giỏi +${(cum4 - 3.60).toFixed(2)}đ, cách Khá +${(cum4 - 3.20).toFixed(2)}đ!`;
+                else if (cum4 >= 3.20) cliff = `⚠️ Cách rớt xuống Khá (<3.20): +${(cum4 - 3.20).toFixed(2)}đ • Thiếu ${(3.60 - cum4).toFixed(2)}đ lên Xuất sắc!`;
+                else cliff = `💪 Thiếu ${(3.20 - cum4).toFixed(2)}đ nữa mới kéo lại Giỏi (>=3.20)!`;
+
+                const title = `🦉 Cú Duolingo GPA: ${cum4Str} (${rk})`;
+                const msgBody = `"${quote}"\n📊 Toàn course: ${cum4Str}/4.0 (${rk} • ${allCr} TC • Hệ 10: ${cum10.toFixed(2)})\n${cliff}`;
+                await sendToAllDevices(title, msgBody, "gpa-duolingo", `Cu Duolingo GPA: ${cum4Str} (${rk})`, "owl,chart_with_upwards_trend");
+              }
+            }
+
+            // 2. Exam 07:00 / 21:00 VN time check
+            const isExamSlot = (hh === 7 && mm < 30) || (hh === 21 && mm < 30) || isManual;
+            if (isExamSlot && (!data.reminder || data.reminder.enabled !== false)) {
+              const daysWin = (data.reminder && data.reminder.daysBefore) || 21;
+              const todayMs = Date.parse(todayIso + "T00:00:00Z");
+              const upcoming = [];
+              for (const sem of (data.semesters || [])) {
+                for (const ex of (sem.examSchedule || [])) {
+                  if (!ex.date || !/^\d{4}-\d{2}-\d{2}$/.test(ex.date)) continue;
+                  const diff = Math.round((Date.parse(ex.date + "T00:00:00Z") - todayMs) / 86400000);
+                  if (diff >= 0 && diff <= daysWin) upcoming.push({ ...ex, diff });
+                }
+              }
+              if (upcoming.length > 0) {
+                upcoming.sort((a, b) => a.diff - b.diff);
+                const lines = upcoming.slice(0, 4).map(e => `• ${e.subject} (${e.date} ${e.time || "07:30"} - ${e.diff === 0 ? "Hôm nay" : "còn " + e.diff + " ngày"})`);
+                await sendToAllDevices("⏰ Nhắc lịch thi BSYK", `⏰ Nhắc lịch thi sắp tới:\n${lines.join("\n")}`, "exam-bsyk", "Nhac Lich Thi BSYK", "alarm_clock,anatomical_heart");
+              }
+            }
+          }
+          main().catch(err => { console.error(err); process.exit(1); });
+          EOF
