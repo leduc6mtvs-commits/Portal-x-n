@@ -1504,6 +1504,7 @@
       <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
         <button type="button" class="btn-sm" id="btnTestGpaNag">🦉 Nhắc thử ngay</button>
         <button type="button" class="btn-sm" id="btnTestGpaBg" title="Bắn thử thông báo Windows nền (+ push iPhone/iPad nếu có ntfy)">🖥 Thử nhắc nền</button>
+        <button type="button" class="btn-sm" id="btnGpaIosSetup" title="Bật thông báo nền cho iPhone &amp; iPad khi chưa mở app">📱 Push iPhone/iPad</button>
       </div>
     </section>
 
@@ -2185,6 +2186,7 @@
         if (parsed.reminder.autoClearPast === undefined) parsed.reminder.autoClearPast = true;
         if (!parsed.reminder.daysBefore) parsed.reminder.daysBefore = 21;
         if (parsed.reminder.ntfyTopic === undefined) parsed.reminder.ntfyTopic = "";
+        if (!Array.isArray(parsed.reminder.pushSubs)) parsed.reminder.pushSubs = [];
         if (!parsed.reminder.notifiedSlots) parsed.reminder.notifiedSlots = {};
         if (!parsed.gpaNag || typeof parsed.gpaNag !== "object") {
           parsed.gpaNag = { enabled: true, intervalMin: 30, pushMobile: true };
@@ -2300,6 +2302,11 @@
             }
           }
         }
+        const mergedSubs = new Map();
+        for (const sub of [...(merged.reminder.pushSubs || []), ...((localSt.reminder && localSt.reminder.pushSubs) || [])]) {
+          if (sub && sub.endpoint) mergedSubs.set(sub.endpoint, sub);
+        }
+        merged.reminder.pushSubs = Array.from(mergedSubs.values());
         return normalizeState(merged);
       }
 
@@ -5345,8 +5352,58 @@
           window.navigator.standalone === true;
       }
 
+      const VAPID_PUBLIC_KEY = "BKEokhrNbCES_8BfNXXWmsGF0oxnty_2BbFm7cOeh_omcR-xZ4AoEToFw8JitO5VOMgFHfODteAKWl8neLuQVks";
+
+      function urlBase64ToUint8Array(base64String) {
+        const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+        const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+        const rawData = atob(base64);
+        const outputArray = new Uint8Array(rawData.length);
+        for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+        return outputArray;
+      }
+
       if ("serviceWorker" in navigator && /^https?:$/i.test(window.location.protocol)) {
-        navigator.serviceWorker.register("/tinh_diem_sw.js").catch(() => {});
+        navigator.serviceWorker.register("/tinh_diem_sw.js").then(() => {
+          if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+            ensureWebPushSubscription().catch(() => {});
+          }
+        }).catch(() => {});
+      }
+
+      async function ensureWebPushSubscription() {
+        if (!("serviceWorker" in navigator) || !("PushManager" in window)) return false;
+        if (typeof Notification === "undefined" || Notification.permission !== "granted") return false;
+        try {
+          const reg = await navigator.serviceWorker.ready;
+          if (!reg || !reg.pushManager) return false;
+          let sub = await reg.pushManager.getSubscription();
+          if (!sub) {
+            sub = await reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+            });
+          }
+          if (!sub) return false;
+          const json = sub.toJSON();
+          if (!json || !json.endpoint) return false;
+          if (!state.reminder) state.reminder = { enabled: true, sound: true, autoClearPast: true, daysBefore: 21, ntfyTopic: "", pushSubs: [], notifiedSlots: {} };
+          if (!Array.isArray(state.reminder.pushSubs)) state.reminder.pushSubs = [];
+          const existing = state.reminder.pushSubs.find(s => s && s.endpoint === json.endpoint);
+          if (!existing || JSON.stringify(existing.keys) !== JSON.stringify(json.keys)) {
+            state.reminder.pushSubs = state.reminder.pushSubs.filter(s => s && s.endpoint !== json.endpoint);
+            state.reminder.pushSubs.push({
+              endpoint: json.endpoint,
+              keys: json.keys || {},
+              deviceLabel: isIosDevice() ? (/iPad/.test(navigator.userAgent) ? "iPad" : "iPhone") : "Desktop",
+              addedAt: new Date().toISOString()
+            });
+            saveState();
+          }
+          return true;
+        } catch {
+          return false;
+        }
       }
 
       async function sendWebNotification(title, body) {
@@ -5719,7 +5776,7 @@
         const topicInp = document.getElementById("ntfyTopicInput");
         const subLink = document.getElementById("ntfySubscribeLink");
         const topic = (state.reminder && state.reminder.ntfyTopic) || "";
-        topicInp.value = topic;
+        topicInp.value = topic || `bsyk-gpa-${Math.random().toString(36).slice(2, 8)}`;
         if (topic) {
           subLink.href = `https://ntfy.sh/${encodeURIComponent(topic)}`;
           subLink.style.display = "inline";
@@ -5727,14 +5784,16 @@
           subLink.style.display = "none";
         }
 
+        const subsCount = (state.reminder && Array.isArray(state.reminder.pushSubs)) ? state.reminder.pushSubs.length : 0;
         let envInfo = "";
         if (isIosDevice()) {
           envInfo = isStandalonePwa()
-            ? "📱 Đang mở dưới dạng <strong>App Màn hình chính (iOS/iPadOS)</strong> — hỗ trợ Notification trực tiếp."
-            : "🧭 Đang mở trong trình duyệt Safari iPhone/iPad. Để bật thông báo iOS, hãy chọn <strong>Chia sẻ (⬆️) → Thêm vào MH chính</strong> hoặc dùng <strong>Lịch Apple (.ICS)</strong> bên dưới.";
+            ? `📱 Đang mở dưới dạng <strong>App Màn hình chính (iOS/iPadOS)</strong> — hỗ trợ Web Push nền khi tắt app.`
+            : "🧭 Đang mở trong trình duyệt Safari iPhone/iPad. Để nhận thông báo trực tiếp ngay cả khi tắt app, hãy chọn <strong>Chia sẻ (⬆️) → Thêm vào MH chính</strong> rồi mở lại để bật thông báo.";
         } else {
-          envInfo = "💻 Thiết bị hiện tại hỗ trợ thông báo trực tiếp. Hãy cấu hình thêm <strong>Lịch .ICS</strong> hoặc <strong>mã ntfy</strong> để đồng bộ sang iPhone / iPad.";
+          envInfo = "💻 Thiết bị hiện tại hỗ trợ thông báo trực tiếp. Hãy cài đặt thêm <strong>Web Push iOS</strong>, <strong>Lịch .ICS</strong> hoặc <strong>mã ntfy</strong> để đồng bộ sang iPhone / iPad.";
         }
+        envInfo += `<div style="margin-top:4px; font-size:0.78rem; color:var(--text-muted);">📲 Thiết bị đã đăng ký Web Push nền: <strong>${subsCount}</strong></div>`;
         statusEl.innerHTML = envInfo + (msg ? `<div style="margin-top:6px; color:var(--primary); font-weight:600;">${escapeHtml(msg)}</div>` : "");
       }
 
@@ -5753,6 +5812,7 @@
         const perm = await Notification.requestPermission();
         updateNotifBtnState();
         if (perm === "granted") {
+          await ensureWebPushSubscription();
           const inWindow = getUpcomingExamsInWindow(state.reminder.daysBefore || 21);
           triggerExamReminder("Đã bật thông báo", inWindow, true);
         }
@@ -6261,6 +6321,9 @@
       });
       document.getElementById("btnTestGpaNag").addEventListener("click", () => {
         triggerGpaDuolingoNag(true);
+      });
+      document.getElementById("btnGpaIosSetup").addEventListener("click", () => {
+        openIosNotifModal("Bấm '💾 Lưu mã' rồi cài app miễn phí ntfy trên iPhone/iPad và theo dõi mã này để nhận thông báo cả khi chưa mở web.");
       });
       document.getElementById("btnNextGpaRoast").addEventListener("click", () => {
         const quote = pickRoastQuote();
