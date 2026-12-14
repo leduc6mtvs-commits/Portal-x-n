@@ -1491,18 +1491,18 @@
       <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
         <label class="toggle-label" style="font-weight:700;">
           <input type="checkbox" id="chkGpaNagEnabled" checked />
-          <span>🦉 Cú Duolingo nhắc GPA mỗi</span>
+          <span>👨‍⚕️ Giáo sư can thiệp nội tim mạch nhắc GPA mỗi</span>
         </label>
         <select id="gpaNagInterval" style="padding:4px 8px; border-radius:8px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-size:0.8rem;">
-          <option value="15">15 phút</option>
-          <option value="30" selected>30 phút</option>
+          <option value="15" selected>15 phút</option>
+          <option value="30">30 phút</option>
           <option value="60">60 phút</option>
         </select>
         <span style="font-size:0.78rem; color:var(--text-muted);">(06:00 – 00:30)</span>
         <span class="exam-badge badge-bsyk num" id="gpaNagStatusPill">Đang tính GPA...</span>
       </div>
       <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-        <button type="button" class="btn-sm" id="btnTestGpaNag">🦉 Nhắc thử ngay</button>
+        <button type="button" class="btn-sm" id="btnTestGpaNag">👨‍⚕️ Nhắc thử ngay</button>
         <button type="button" class="btn-sm" id="btnTestGpaBg" title="Bắn thử thông báo Windows nền (+ push iPhone/iPad nếu có ntfy)">🖥 Thử nhắc nền</button>
         <button type="button" class="btn-sm" id="btnGpaIosSetup" title="Bật thông báo nền cho iPhone &amp; iPad khi chưa mở app">📱 Push iPhone/iPad</button>
       </div>
@@ -1876,7 +1876,7 @@
   <!-- Duolingo GPA Nag Popup -->
   <div class="duolingo-toast" id="gpaDuolingoToast" role="alert">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-      <strong id="gpaDuolingoTitle" style="font-size:0.94rem;">🦉 Cú Duolingo nhắc GPA</strong>
+      <strong id="gpaDuolingoTitle" style="font-size:0.94rem;">👨‍⚕️ Giáo sư can thiệp nội tim mạch nhắc GPA</strong>
       <button type="button" class="btn-sm" id="btnCloseGpaToast">✕</button>
     </div>
     <div class="duolingo-quote" id="gpaDuolingoQuote"></div>
@@ -2151,7 +2151,7 @@
           },
           gpaNag: {
             enabled: true,
-            intervalMin: 30,
+            intervalMin: 15,
             pushMobile: true
           },
           activeSemesterId: "sem1",
@@ -2192,10 +2192,10 @@
         if (!Array.isArray(parsed.reminder.pushSubs)) parsed.reminder.pushSubs = [];
         if (!parsed.reminder.notifiedSlots) parsed.reminder.notifiedSlots = {};
         if (!parsed.gpaNag || typeof parsed.gpaNag !== "object") {
-          parsed.gpaNag = { enabled: true, intervalMin: 30, pushMobile: true };
+          parsed.gpaNag = { enabled: true, intervalMin: 15, pushMobile: true };
         }
         if (parsed.gpaNag.enabled === undefined) parsed.gpaNag.enabled = true;
-        if (!parsed.gpaNag.intervalMin) parsed.gpaNag.intervalMin = 30;
+        if (!parsed.gpaNag.intervalMin) parsed.gpaNag.intervalMin = 15;
         if (parsed.gpaNag.pushMobile === undefined) parsed.gpaNag.pushMobile = true;
         if (!Array.isArray(parsed.labels) ||
             (parsed.labels[0] === "Chuyên cần" && parsed.labels[1] === "Giữa kỳ" && parsed.labels[2] === "Cuối kỳ")) {
@@ -5854,7 +5854,7 @@
         }
         try {
           const reg = await navigator.serviceWorker.ready;
-          await reg.showNotification("🦉 Test trên máy này thành công!", {
+          await reg.showNotification("👨‍⚕️ Test trên máy này thành công!", {
             body: "Nếu bạn thấy thông báo này nghĩa là Cài đặt iOS & Service Worker đều đã hoạt động chuẩn.",
             icon: "/tinh_diem_hoc_ky_logo.png",
             tag: "local-test-" + Date.now()
@@ -6057,7 +6057,7 @@
         const activeSem = getActiveSemester();
         const activeStats = computeSemesterStats(activeSem);
         if (allCredits <= 0) {
-          return { hasData: false, mood: "good", heading: "🦉 Cú Duolingo GPA đang chờ mày nhập điểm!", cliffLine: "Nhập vài đầu điểm đi để tao canh GPA cho mày.", statsHtml: "", webBody: "Chưa có môn nào có điểm.", pillText: "Chưa có điểm" };
+          return { hasData: false, mood: "good", heading: "👨‍⚕️ Giáo sư can thiệp nội tim mạch đang chờ mày nhập điểm!", cliffLine: "Nhập vài đầu điểm đi để tao canh GPA cho mày.", statsHtml: "", webBody: "Chưa có môn nào có điểm.", pillText: "Chưa có điểm" };
         }
         const cum4 = allW4 / allCredits;
         const cum10 = allW10 / allCredits;
@@ -6072,7 +6072,7 @@
         if (cum4 >= 3.60) {
           const diffG = (cum4 - 3.60).toFixed(2);
           const diffK = (cum4 - 3.20).toFixed(2);
-          heading = `🦉 Cú Duolingo: GPA ${cum4Str} (${rk.text}) đấy mày!`;
+          heading = `👨‍⚕️ Giáo sư can thiệp nội tim mạch: GPA ${cum4Str} (${rk.text}) đấy mày!`;
           cliffLine = `🔥 Đang trên ngưỡng Giỏi +${diffG}đ và cách bờ Khá +${diffK}đ — đừng ngủ quên trên chiến thắng đấy!`;
           pillText = `Toàn course: ${cum4Str} (${rk.text}) • Cách Khá +${diffK}đ`;
         } else if (cum4 >= 3.20) {
@@ -6081,26 +6081,26 @@
           const diffXStr = (3.60 - cum4).toFixed(2);
           if (diffK <= 0.15) {
             mood = "danger";
-            heading = `🚨 BÁO ĐỘNG ĐỎ: Mày ${cum4Str} — SẮP RỚT KHÁ RỒI!`;
+            heading = `👨‍⚕️🚨 BÁO ĐỘNG ĐỎ: Giáo sư cảnh báo ${cum4Str} — SẮP RỚT KHÁ RỒI!`;
             cliffLine = `😱 Mấp mé cực căng! Mày chỉ cách ngưỡng xuống Khá (<3.20) đúng ${diffKStr}đ thôi! Mở sách ngay kẻo mất Giỏi!`;
           } else if (diffK <= 0.25) {
             mood = "warn";
-            heading = `🦉😰 Mày đang ${cum4Str} — Mấp mé xuống Khá rồi đấy!`;
+            heading = `👨‍⚕️😰 Giáo sư nhắc: Mày đang ${cum4Str} — Mấp mé xuống Khá rồi đấy!`;
             cliffLine = `⚠️ Chỉ cách bờ xuống Khá (<3.20) có ${diffKStr}đ thôi! Tao nhắc mày: thêm +${diffXStr}đ mới lên Xuất sắc.`;
           } else {
-            heading = `🦉 Tao nhắc nhẹ: GPA của mày đang là ${cum4Str} (${rk.text})`;
+            heading = `👨‍⚕️ Giáo sư can thiệp nội tim mạch nhắc: GPA ${cum4Str} (${rk.text})`;
             cliffLine = `👀 Cách ngưỡng rớt Khá (<3.20): +${diffKStr}đ • Thiếu ${diffXStr}đ nữa mới lên Xuất sắc.`;
           }
           pillText = `Toàn course: ${cum4Str} (${rk.text}) • Cách Khá +${diffKStr}đ`;
         } else if (cum4 >= 2.50) {
           mood = "warn";
           const diffGStr = (3.20 - cum4).toFixed(2);
-          heading = `🦉🔥 Mày đang ở Khá (${cum4Str}) — Cày lại Giỏi đi!`;
+          heading = `👨‍⚕️🔥 Giáo sư can thiệp nội tim mạch: Mày đang ở Khá (${cum4Str}) — Cày lại Giỏi đi!`;
           cliffLine = `💪 Còn thiếu ${diffGStr}đ nữa mới kéo lại được Giỏi (>=3.20) đấy mày ơi!`;
           pillText = `Toàn course: ${cum4Str} (Khá) • Thiếu ${diffGStr}đ lên Giỏi`;
         } else {
           mood = "danger";
-          heading = `🦉⚠️ Tao báo động cho mày: GPA ${cum4Str} (${rk.text})`;
+          heading = `👨‍⚕️⚠️ Giáo sư báo động cho mày: GPA ${cum4Str} (${rk.text})`;
           cliffLine = `🚨 Tình hình căng lắm rồi đấy, ngồi vào bàn học ngay đi!`;
           pillText = `Toàn course: ${cum4Str} (${rk.text}) • Báo động!`;
         }
@@ -6118,14 +6118,14 @@
       }
 
       function renderGpaNagBar() {
-        const cfg = state.gpaNag || { enabled: true, intervalMin: 30 };
+        const cfg = state.gpaNag || { enabled: true, intervalMin: 15 };
         const chk = document.getElementById("chkGpaNagEnabled");
         const sel = document.getElementById("gpaNagInterval");
         const pill = document.getElementById("gpaNagStatusPill");
         const bar = document.getElementById("gpaNagBar");
         if (!chk || !sel || !pill || !bar) return;
         chk.checked = cfg.enabled !== false;
-        sel.value = String(cfg.intervalMin || 30);
+        sel.value = String(cfg.intervalMin || 15);
 
         const info = computeGpaDuolingoPayload();
         bar.classList.remove("warn", "danger");
@@ -6144,8 +6144,8 @@
         }
         let lastAt = 0;
         try { lastAt = Number(localStorage.getItem(GPA_NAG_LAST_KEY)) || 0; } catch {}
-        const intervalMs = (Number(cfg.intervalMin) || 30) * 60000;
-        const remainMin = lastAt > 0 ? Math.max(0, Math.ceil((lastAt + intervalMs - Date.now()) / 60000)) : (Number(cfg.intervalMin) || 30);
+        const intervalMs = (Number(cfg.intervalMin) || 15) * 60000;
+        const remainMin = lastAt > 0 ? Math.max(0, Math.ceil((lastAt + intervalMs - Date.now()) / 60000)) : (Number(cfg.intervalMin) || 15);
         pill.textContent = `${info.pillText} • Nhắc kế: ${remainMin}p`;
         pill.className = `exam-badge num ${info.mood === "danger" ? "badge-today" : info.mood === "warn" ? "badge-soon" : "badge-bsyk"}`;
       }
@@ -6180,11 +6180,11 @@
       }
 
       function checkGpaNagScheduled() {
-        const cfg = state.gpaNag || { enabled: true, intervalMin: 30 };
+        const cfg = state.gpaNag || { enabled: true, intervalMin: 15 };
         renderGpaNagBar();
         if (cfg.enabled === false) return;
         if (!isWithinGpaActiveHours()) return;
-        const intervalMs = (Number(cfg.intervalMin) || 30) * 60000;
+        const intervalMs = (Number(cfg.intervalMin) || 15) * 60000;
         let lastAt = 0;
         try { lastAt = Number(localStorage.getItem(GPA_NAG_LAST_KEY)) || 0; } catch {}
         if (lastAt === 0) {
@@ -6341,14 +6341,14 @@
       });
 
       document.getElementById("chkGpaNagEnabled").addEventListener("change", (e) => {
-        if (!state.gpaNag) state.gpaNag = { enabled: true, intervalMin: 30, pushMobile: true };
+        if (!state.gpaNag) state.gpaNag = { enabled: true, intervalMin: 15, pushMobile: true };
         state.gpaNag.enabled = e.target.checked;
         saveState();
         renderGpaNagBar();
       });
       document.getElementById("gpaNagInterval").addEventListener("change", (e) => {
-        if (!state.gpaNag) state.gpaNag = { enabled: true, intervalMin: 30, pushMobile: true };
-        state.gpaNag.intervalMin = Number(e.target.value) || 30;
+        if (!state.gpaNag) state.gpaNag = { enabled: true, intervalMin: 15, pushMobile: true };
+        state.gpaNag.intervalMin = Number(e.target.value) || 15;
         saveState();
         renderGpaNagBar();
       });
