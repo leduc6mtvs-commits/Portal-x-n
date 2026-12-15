@@ -2,8 +2,8 @@ name: Nhac GPA & Lich Thi iPhone iPad
 
 on:
   schedule:
-    # Chạy mỗi 30 phút (UTC). Theo giờ VN (UTC+7): từ 06:00 sáng đến 00:30 đêm là 23:00..17:30 UTC
-    - cron: "*/30 * * * *"
+    # Chạy mỗi 15 phút (UTC). Theo giờ VN (UTC+7): từ 06:00 sáng đến 00:30 đêm là 23:00..17:30 UTC
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 jobs:
@@ -227,7 +227,7 @@ jobs:
               }
             }
 
-            // 1. Duolingo GPA 30m push (06:00 - 00:30 VN time)
+            // 1. GPA 15m push (06:00 - 00:30 VN time)
             const inActiveWindow = mins >= 360 || mins <= 30;
             if ((isManual || inActiveWindow) && (!data.gpaNag || data.gpaNag.enabled !== false)) {
               let allCr = 0, allW4 = 0, allW10 = 0;
@@ -285,14 +285,14 @@ jobs:
                 else if (cum4 >= 3.20) cliff = `⚠️ Cách rớt xuống Khá (<3.20): +${(cum4 - 3.20).toFixed(2)}đ • Thiếu ${(3.60 - cum4).toFixed(2)}đ lên Xuất sắc!`;
                 else cliff = `💪 Thiếu ${(3.20 - cum4).toFixed(2)}đ nữa mới kéo lại Giỏi (>=3.20)!`;
 
-                const title = `🦉 Cú Duolingo GPA: ${cum4Str} (${rk})`;
+                const title = `👨‍⚕️ Giáo sư can thiệp nội tim mạch: ${cum4Str} (${rk})`;
                 const msgBody = `"${quote}"\n📊 Toàn course: ${cum4Str}/4.0 (${rk} • ${allCr} TC • Hệ 10: ${cum10.toFixed(2)})\n${cliff}`;
-                await sendToAllDevices(title, msgBody, "gpa-duolingo", `Cu Duolingo GPA: ${cum4Str} (${rk})`, "owl,chart_with_upwards_trend");
+                await sendToAllDevices(title, msgBody, "gpa-giaosu", `Giao su can thiep noi tim mach: ${cum4Str} (${rk})`, "man_health_worker,anatomical_heart");
               }
             }
 
             // 2. Exam 07:00 / 21:00 VN time check
-            const isExamSlot = (hh === 7 && mm < 30) || (hh === 21 && mm < 30) || isManual;
+            const isExamSlot = (hh === 7 && mm < 15) || (hh === 21 && mm < 15) || isManual;
             if (isExamSlot && (!data.reminder || data.reminder.enabled !== false)) {
               const daysWin = (data.reminder && data.reminder.daysBefore) || 21;
               const todayMs = Date.parse(todayIso + "T00:00:00Z");
