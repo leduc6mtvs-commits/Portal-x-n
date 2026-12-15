@@ -7,7 +7,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  let data = { title: "🦉 Cú Duolingo GPA", body: "Kiểm tra GPA của mày nào!", tag: "gpa-push" };
+  let data = { title: "👨‍⚕️ Giáo sư can thiệp nội tim mạch", body: "Kiểm tra GPA của mày nào!", tag: "gpa-push" };
   try {
     if (event.data) {
       const parsed = event.data.json();
@@ -19,13 +19,13 @@ self.addEventListener("push", (event) => {
     } catch {}
   }
   event.waitUntil(
-    self.registration.showNotification(data.title || "🦉 Cú Duolingo GPA", {
+    self.registration.showNotification(data.title || "👨‍⚕️ Giáo sư can thiệp nội tim mạch", {
       body: data.body || "",
       icon: "/tinh_diem_hoc_ky_logo.png",
       tag: data.tag || "gpa-push",
       renotify: true
     }).catch(() =>
-      self.registration.showNotification(data.title || "🦉 Cú Duolingo GPA", {
+      self.registration.showNotification(data.title || "👨‍⚕️ Giáo sư can thiệp nội tim mạch", {
         body: data.body || ""
       })
     )
